@@ -51,8 +51,10 @@ class EmSDKConan(ConanFile):
         if len(subfolders) != 1:
             return None
         node_folder = os.path.join("bin", "node", subfolders[0].name)
-        # The Windows node archive has node.exe and npm at its root, the other ones in a bin folder
-        return node_folder if self.settings.os == "Windows" else os.path.join(node_folder, "bin")
+        bin_folder = os.path.join(node_folder, "bin")
+        # emsdk's node archives have the executables in a bin folder, except the official Windows
+        # archive (node >= 24 on Windows) which has them at its root
+        return bin_folder if os.path.isdir(os.path.join(self.package_folder, bin_folder)) else node_folder
 
     def generate(self):
         # To avoid issues when cross-compiling or with not common arch in profiles we need to set EMSDK_ARCH
