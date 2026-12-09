@@ -38,6 +38,11 @@ class EmSDKConan(ConanFile):
         return os.path.join(self.package_folder, "bin", "upstream", "emscripten")
 
     @property
+    def _em_config(self):
+        # Written by `emsdk activate` in the emsdk root
+        return os.path.join(self.package_folder, "bin", ".emscripten")
+
+    @property
     def _em_cache(self):
         # Emscripten's default cache since 1.39.16, the one finalize() fills
         return os.path.join(self._emscripten, "cache")
@@ -86,13 +91,18 @@ class EmSDKConan(ConanFile):
             port_folder = os.path.join(ports_folder, name)
             unzip(self, os.path.join(self.package_folder, "bin", self._ports_archives, f"{name}.zip"), port_folder)
             save(self, os.path.join(port_folder, ".emscripten_url"), port["url"] + "\n")
+        # Use this package's config, cache and python whatever the caller's environment: the EM_CONFIG of
+        # another emsdk (e.g. from its conanbuild env) would select that emsdk's LLVM and node. And env=None,
+        # as without a generators folder (packages downloaded or already built) conan would source the
+        # conanbuild env of the current folder, overriding these
         env = Environment()
+        env.define_path("EM_CONFIG", self._em_config)
         env.define_path("EM_CACHE", self._em_cache)
         python = self._python(self.info.settings.os)
         if python:
             env.define_path("EMSDK_PYTHON", python)
         with env.vars(self).apply():
-            self.run(f"{embuilder} build MINIMAL")
+            self.run(f"{embuilder} build MINIMAL", env=None)
 
     def _define_tool_var(self, value, os_name=None):
         # Emscripten >= 6 ships native .exe launchers on Windows, .bat files were removed
@@ -143,7 +153,7 @@ class EmSDKConan(ConanFile):
 
         self.buildenv_info.define_path("EMSDK", os.path.join(self.package_folder, "bin"))
         self.buildenv_info.define_path("EMSCRIPTEN", self._emscripten)
-        self.buildenv_info.define_path("EM_CONFIG", os.path.join(self.package_folder, "bin", ".emscripten"))
+        self.buildenv_info.define_path("EM_CONFIG", self._em_config)
         self.buildenv_info.define_path("EM_CACHE", self._em_cache)
 
         compiler_executables = {
